@@ -1,10 +1,9 @@
 """Business operations; parameterized SQL and atomic writes."""
 from datetime import datetime, timezone
 from pathlib import Path
-from pydantic import ValidationError
 import sqlite3
 from .db import connection
-from .domain import Opportunity, Application, identity, normalize
+from .domain import Opportunity, Application, StageTransition, TRANSITIONS, Stage, identity, normalize
 
 class Missing(Exception): pass
 class Conflict(Exception): pass
@@ -12,7 +11,7 @@ class Conflict(Exception): pass
 O_FIELDS = ("company","title","source_url","location","work_mode","employment_type","notes")
 A_FIELDS = ("opportunity_id","applied_date","next_follow_up_date","notes")
 O_SELECT = "id,company,title,source_url,location,work_mode,employment_type,notes,created_at,updated_at"
-A_SELECT = "a.id,a.opportunity_id,a.stage,a.applied_date,a.next_follow_up_date,a.notes,a.created_at,a.updated_at,o.company,o.title,o.work_mode"
+A_SELECT = "a.id,a.opportunity_id,a.stage,a.applied_date,a.next_follow_up_date,a.notes,a.created_at,a.updated_at,o.company,o.title,o.work_mode,(SELECT max(e.id) FROM stage_events e WHERE e.application_id=a.id) AS current_event_id"
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -89,3 +88,41 @@ def list_rows(path, *, applications=False, query="", work_mode=None, stage=None,
     order="a.id" if applications else "o.id"
     with connection(path) as db:
         return [dict(row) for row in db.execute(f"SELECT {columns} FROM {source}{where} ORDER BY {order} DESC LIMIT ? OFFSET ?",(*params,limit,offset))]
+
+
+def transition(path: Path, id: int, model: StageTransition):
+    """Compare stage AND event revision inside the same write transaction."""
+    try:
+        with connection(path, write=True) as db:
+            old = application(db, id)
+            if (old["stage"] != model.expected_stage
+                or old["current_event_id"] != model.expected_event_id
+                or model.to_stage not in TRANSITIONS[Stage(old["stage"])]):
+                raise Conflict
+            latest = one(db, "SELECT occurred_at FROM stage_events WHERE id=? AND application_id=?",
+                         (old["current_event_id"], id))
+            # Keep timeline order even if the machine clock moves backwards.
+            stamp = max(now(), latest["occurred_at"], old["updated_at"])
+            changed = db.execute(
+                "UPDATE applications SET stage=?,updated_at=? WHERE id=? AND stage=?",
+                (model.to_stage, stamp, id, model.expected_stage),
+            )
+            if changed.rowcount != 1:
+                raise Conflict
+            db.execute(
+                """INSERT INTO stage_events(application_id,from_stage,to_stage,reason,occurred_at)
+                   VALUES(?,?,?,?,?)""",
+                (id, old["stage"], model.to_stage, model.reason, stamp),
+            )
+            return application(db, id)
+    except sqlite3.IntegrityError:
+        raise Conflict from None
+
+
+def history(path: Path, id: int, *, limit=50, offset=0):
+    with connection(path) as db:
+        application(db, id)
+        return [dict(row) for row in db.execute(
+            """SELECT id,application_id,from_stage,to_stage,reason,occurred_at
+               FROM stage_events WHERE application_id=?
+               ORDER BY occurred_at, id LIMIT ? OFFSET ?""", (id, limit, offset))]

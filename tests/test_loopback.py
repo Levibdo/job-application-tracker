@@ -1,6 +1,5 @@
 """Real HTTP smoke, independent disposable directory; never touches the default DB."""
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -32,7 +31,21 @@ class LoopbackTest(unittest.TestCase):
                     else: self.fail("Server did not start")
                     with opener.open(base+"/api/session",timeout=2) as r: token=json.load(r)["csrf_token"]
                     req=Request(base+"/api/opportunities",data=b'{"company":"Synthetic CLI","title":"Demo Role"}',headers={"Content-Type":"application/json","Origin":base,"X-CSRF-Token":token})
-                    with opener.open(req,timeout=2) as r: self.assertEqual(r.status,201)
+                    with opener.open(req,timeout=2) as r:
+                        self.assertEqual(r.status,201)
+                        op=json.load(r)
+                    headers={"Content-Type":"application/json","Origin":base,"X-CSRF-Token":token}
+                    req=Request(base+"/api/applications",data=json.dumps({"opportunity_id":op["id"],"applied_date":"2027-01-01"}).encode(),headers=headers)
+                    with opener.open(req,timeout=2) as r:
+                        self.assertEqual(r.status,201)
+                        state=json.load(r)
+                    route=base+f"/api/applications/{state['id']}"
+                    req=Request(route+"/transitions",data=json.dumps({"expected_stage":"Applied","expected_event_id":state["current_event_id"],"to_stage":"Interview"}).encode(),headers=headers)
+                    with opener.open(req,timeout=2) as r:
+                        self.assertEqual(r.status,200)
+                        self.assertEqual(json.load(r)["stage"],"Interview")
+                    with opener.open(route+"/history",timeout=2) as r:
+                        self.assertEqual([e["to_stage"] for e in json.load(r)],["Applied","Interview"])
                     with self.assertRaises(HTTPError) as cm: opener.open(Request(base+"/health",headers={"Host":"example.invalid"}),timeout=2)
                     self.assertEqual(cm.exception.code,403)
                 finally:
