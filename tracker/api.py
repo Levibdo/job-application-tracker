@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from starlette.datastructures import Headers, MutableHeaders
 from . import service as svc
 from .db import connection
-from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage
+from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage, StageTransition
 
 MAX_BODY=32768
 SECURITY={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
@@ -121,4 +121,10 @@ def create_api(path: Path, *, port=18010):
         changes=model.model_dump(mode="json",exclude_unset=True)
         if not changes: raise HTTPException(422,"Empty update")
         return svc.edit_app(path,id,changes)
+    @app.post("/api/applications/{id}/transitions")
+    def transition(id:ID,model:StageTransition):
+        return svc.transition(path,id,model)
+    @app.get("/api/applications/{id}/history")
+    def history(id:ID,limit:Limit=50,offset:Offset=0):
+        return svc.history(path,id,limit=limit,offset=offset)
     return app

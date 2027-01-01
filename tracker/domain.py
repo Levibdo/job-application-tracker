@@ -132,3 +132,21 @@ class ApplicationPatch(Input):
     @classmethod
     def exact_date(cls, v):
         return Application.exact_date(v)
+
+# The explicit matrix is the sole transition policy; terminal stages cannot reopen.
+TRANSITIONS = {
+    Stage.applied: frozenset({Stage.screening, Stage.assessment, Stage.interview, Stage.offer, Stage.rejected, Stage.withdrawn}),
+    Stage.screening: frozenset({Stage.assessment, Stage.interview, Stage.offer, Stage.rejected, Stage.withdrawn}),
+    Stage.assessment: frozenset({Stage.interview, Stage.offer, Stage.rejected, Stage.withdrawn}),
+    Stage.interview: frozenset({Stage.assessment, Stage.offer, Stage.rejected, Stage.withdrawn}),
+    Stage.offer: frozenset({Stage.hired, Stage.rejected, Stage.withdrawn}),
+    Stage.hired: frozenset(),
+    Stage.rejected: frozenset(),
+    Stage.withdrawn: frozenset(),
+}
+
+class StageTransition(Input):
+    expected_stage: Stage
+    expected_event_id: Positive
+    to_stage: Stage
+    reason: Annotated[str, Field(min_length=1, max_length=1000)] | None = None
