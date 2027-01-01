@@ -150,3 +150,13 @@ class StageTransition(Input):
     expected_event_id: Positive
     to_stage: Stage
     reason: Annotated[str, Field(min_length=1, max_length=1000)] | None = None
+
+
+class DueState(StrEnum):
+    overdue = "overdue"
+    today = "today"
+    upcoming = "upcoming"
+    not_scheduled = "not_scheduled"
+
+
+TERMINAL_STAGES = tuple(stage.value for stage, allowed in TRANSITIONS.items() if not allowed)

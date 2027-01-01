@@ -1,5 +1,6 @@
 """Opt-in real Chromium smoke; ephemeral loopback server and synthetic data only."""
 import os
+from datetime import date, timedelta
 from pathlib import Path
 import socket
 import subprocess
@@ -61,6 +62,10 @@ def main():
                     page.goto(base+"/")
                     status("Local database connected")
                     expect(page.locator("#records")).to_contain_text("No matching records")
+                    expect(page.locator("#metric-total")).to_have_text("0")
+                    expect(page.locator("#metric-active")).to_have_text("0")
+                    expect(page.locator("#dashboard-date")).to_contain_text("America/Fortaleza")
+                    today=date.fromisoformat(context.request.get(base+"/api/dashboard").json()["as_of"])
                     click("+ New opportunity")
                     ready()
                     fill("op-form","company","Synthetic Company")
@@ -88,11 +93,37 @@ def main():
                     click("Register application")
                     ready()
                     fill("app-form","applied_date","2027-01-01")
-                    fill("app-form","next_follow_up_date","2027-01-15")
+                    fill("app-form","next_follow_up_date",today.isoformat())
                     click("Save application")
                     status("Application saved.")
                     expect(page.locator("#records")).to_contain_text("Application recorded")
                     expect(page.locator("#history")).to_contain_text("Initial: Applied")
+                    expect(page.locator("#metric-total")).to_have_text("1")
+                    expect(page.locator("#metric-active")).to_have_text("1")
+                    expect(page.locator("#due-today")).to_have_text("1")
+                    page.locator('button[data-due="today"]').click()
+                    status("Filters applied")
+                    expect(page.locator("#due-filter")).to_have_value("today")
+                    expect(page.locator("#records .record")).to_have_count(1)
+                    expect(page.locator("#records .due-label")).to_have_text("Due today")
+                    page.locator("#records .record").first.click()
+                    status("Record loaded")
+                    fill("app-form","next_follow_up_date",(today-timedelta(days=1)).isoformat())
+                    click("Save application")
+                    status("Application saved.")
+                    expect(page.locator("#due-overdue")).to_have_text("1")
+                    expect(page.locator("#due-today")).to_have_text("0")
+                    expect(page.locator("#records")).to_contain_text("No matching records")
+                    page.locator('button[data-due="overdue"]').click()
+                    status("Filters applied")
+                    expect(page.locator("#records .due-label")).to_have_text("Overdue")
+                    page.locator("#records .record").first.click()
+                    status("Record loaded")
+                    fill("app-form","next_follow_up_date",(today+timedelta(days=1)).isoformat())
+                    click("Save application")
+                    status("Application saved.")
+                    expect(page.locator("#due-upcoming")).to_have_text("1")
+                    expect(page.locator("#due-overdue")).to_have_text("0")
                     select("transition-form","to_stage","Interview")
                     fill("transition-form","reason","<script>literal</script>")
                     click("Record transition")
@@ -104,6 +135,8 @@ def main():
                     click("Save application")
                     status("Application saved.")
                     expect(page.locator("#history li")).to_have_count(2)
+                    expect(page.locator("#due-not_scheduled")).to_have_text("1")
+                    expect(page.locator("#due-upcoming")).to_have_text("0")
                     click("Applications")
                     status("Records loaded")
                     page.locator("#stage-filter").select_option("Interview")
@@ -133,6 +166,13 @@ def main():
                     expect(page.locator("#current-stage")).to_have_text("Rejected")
                     expect(page.locator("#transition-form")).to_be_hidden()
                     expect(page.locator("#history li")).to_have_count(3)
+                    expect(page.locator("#metric-terminal")).to_have_text("1")
+                    expect(page.locator("#metric-active")).to_have_text("0")
+                    expect(page.locator("#due-not_scheduled")).to_have_text("0")
+                    expect(page.locator("#stage-counts")).to_contain_text("Rejected")
+                    page.locator('button[data-due="not_scheduled"]').click()
+                    status("Filters applied")
+                    expect(page.locator("#records")).to_contain_text("No matching records")
                     # Synthetic paging data via API, never the default database.
                     for i in range(22):
                         r=context.request.post(base+"/api/opportunities",headers={"Origin":base,"X-CSRF-Token":token},
@@ -155,6 +195,19 @@ def main():
                     click("Open application")
                     status("Application form ready")
                     expect(page.locator("#current-stage")).to_have_text("Rejected")
+                    # A failed report must not leave stale values looking current.
+                    def fail_dashboard(route):
+                        route.fulfill(status=503,content_type="application/json",body='{"detail":"synthetic failure"}')
+                    page.route("**/api/dashboard",fail_dashboard)
+                    click("Refresh indicators")
+                    expect(page.locator("#dashboard-date")).to_contain_text("Indicators unavailable")
+                    expect(page.locator("#dashboard-content")).to_be_hidden()
+                    ready()
+                    page.unroute("**/api/dashboard",fail_dashboard)
+                    click("Refresh indicators")
+                    expect(page.locator("#dashboard-content")).to_be_visible()
+                    expect(page.locator("#metric-total")).to_have_text("1")
+                    ready()
                     page.set_viewport_size({"width":390,"height":844})
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "mobile overflow"
                     page.set_viewport_size({"width":1240,"height":900})
@@ -164,7 +217,7 @@ def main():
                     assert external==[], f"External requests: {external}"
                     assert errors==[], f"Browser errors: {errors}"
                     context.close(); browser.close()
-                print("Browser smoke passed: CRUD, filters, paging, history, conflict, mobile, privacy.")
+                print("Browser smoke passed: CRUD, filters, paging, history, conflict, dashboard, due-state, error recovery, mobile, privacy.")
             finally:
                 proc.terminate()
                 try:
