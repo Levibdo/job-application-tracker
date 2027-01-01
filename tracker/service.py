@@ -10,7 +10,7 @@ class Conflict(Exception): pass
 
 O_FIELDS = ("company","title","source_url","location","work_mode","employment_type","notes")
 A_FIELDS = ("opportunity_id","applied_date","next_follow_up_date","notes")
-O_SELECT = "id,company,title,source_url,location,work_mode,employment_type,notes,created_at,updated_at"
+O_SELECT = "o.id,o.company,o.title,o.source_url,o.location,o.work_mode,o.employment_type,o.notes,o.created_at,o.updated_at,(SELECT a.id FROM applications a WHERE a.opportunity_id=o.id) AS application_id"
 A_SELECT = "a.id,a.opportunity_id,a.stage,a.applied_date,a.next_follow_up_date,a.notes,a.created_at,a.updated_at,o.company,o.title,o.work_mode,(SELECT max(e.id) FROM stage_events e WHERE e.application_id=a.id) AS current_event_id"
 
 def now():
@@ -23,7 +23,7 @@ def one(db, sql, args):
     return dict(row)
 
 def opportunity(db, id):
-    return one(db, f"SELECT {O_SELECT} FROM opportunities WHERE id=?", (id,))
+    return one(db, f"SELECT {O_SELECT} FROM opportunities o WHERE o.id=?", (id,))
 
 def application(db, id):
     return one(db, f"SELECT {A_SELECT} FROM applications a JOIN opportunities o ON o.id=a.opportunity_id WHERE a.id=?", (id,))

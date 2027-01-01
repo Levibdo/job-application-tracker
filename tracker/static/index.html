@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Application Tracker</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-inner">
+    <div><h1>Job Application Tracker</h1><p>Manage opportunities and recruitment progress.</p></div>
+    <span class="local"><span aria-hidden="true"></span> Local workspace</span>
+  </div></header>
+  <main class="shell" id="workspace" aria-busy="true">
+    <nav class="nav" aria-label="Records">
+      <button id="op-view" type="button" aria-pressed="true">Opportunities</button>
+      <button id="app-view" type="button" aria-pressed="false">Applications</button>
+    </nav>
+    <div class="status" id="notice" role="status" aria-live="polite">Connecting to the local database…</div>
+    <div class="layout">
+      <section class="list-panel" aria-labelledby="list-heading">
+        <div class="panel-heading"><div><h2 id="list-heading">Opportunities</h2><p id="list-caption">Saved roles and their application status.</p></div>
+          <button class="primary" id="new-op" type="button">+ New opportunity</button></div>
+        <form class="filters" id="filters">
+          <label class="search">Search<input id="search" name="q" type="search" maxlength="160" placeholder="Company or role"></label>
+          <label>Work mode<select name="work_mode" id="mode-filter"><option value="">All modes</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option><option value="unspecified">Unspecified</option></select></label>
+          <label id="stage-filter-wrap" hidden>Stage<select name="stage" id="stage-filter"><option value="">All stages</option></select></label>
+          <button type="submit" class="secondary">Apply filters</button>
+          <button type="button" class="quiet" id="refresh">Refresh</button>
+        </form>
+        <div id="records" class="records" aria-live="polite"><p class="empty">Loading records…</p></div>
+        <div class="pagination"><span id="page-label">No records loaded</span><div><button id="prev" type="button" disabled>Previous</button><button id="next" type="button" disabled>Next</button></div></div>
+      </section>
+      <section id="detail" class="detail-panel" aria-labelledby="detail-heading">
+        <h2 id="detail-heading" tabindex="-1">Record details</h2>
+        <p id="detail-summary" class="muted">Choose an opportunity or application to view and edit it.</p>
+        <div id="op-editor" hidden>
+          <form id="op-form">
+            <div class="form-grid">
+              <label>Company<input name="company" required maxlength="160" autocomplete="off"></label>
+              <label>Role<input name="title" required maxlength="160" autocomplete="off"></label>
+              <label>Location<input name="location" maxlength="160"></label>
+              <label>Work mode<select name="work_mode"><option value="unspecified">Unspecified</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label>
+              <label>Employment type<select name="employment_type"><option value="unspecified">Unspecified</option><option value="internship">Internship</option><option value="full-time">Full-time</option><option value="part-time">Part-time</option><option value="contract">Contract</option><option value="other">Other</option></select></label>
+              <label>Source URL (optional)<input name="source_url" type="url" maxlength="2048" placeholder="https://"></label>
+              <label class="wide">Notes<textarea name="notes" maxlength="4000" rows="3"></textarea></label>
+            </div>
+            <button class="primary" type="submit" id="save-op">Save opportunity</button>
+          </form>
+          <div class="subsection" id="op-action" hidden><p id="op-status"></p><button type="button" id="application-action" class="secondary"></button></div>
+        </div>
+        <div id="app-editor" hidden>
+          <div id="stage-display" class="stage-display" hidden><span>Current stage</span><strong id="current-stage"></strong></div>
+          <form id="app-form">
+            <div class="form-grid">
+              <label>Application date<input name="applied_date" type="date" required></label>
+              <label>Follow-up date<input name="next_follow_up_date" type="date"></label>
+              <label class="wide">Application notes<textarea name="notes" maxlength="4000" rows="3"></textarea></label>
+            </div>
+            <button class="primary" id="save-app" type="submit">Save application</button>
+          </form>
+          <div id="workflow" class="subsection" hidden>
+            <h3>Update recruitment stage</h3>
+            <p id="terminal-note" class="muted" hidden>This application is in a terminal stage. Its stage cannot be reopened.</p>
+            <form id="transition-form">
+              <label>Next stage<select name="to_stage" id="target-stage" required></select></label>
+              <label>Reason (optional)<textarea name="reason" maxlength="1000" rows="2"></textarea></label>
+              <button class="primary" type="submit">Record transition</button>
+            </form>
+            <div class="subsection">
+              <h3>Stage history</h3>
+              <ol id="history" class="timeline" aria-live="polite"></ol>
+              <div class="pagination"><span id="history-page"></span><div><button id="history-prev" type="button">Previous</button><button id="history-next" type="button">Next</button></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="shell">Records stay in your local SQLite database. This tracker does not submit applications or contact employers.</footer>
+</body>
+</html>
