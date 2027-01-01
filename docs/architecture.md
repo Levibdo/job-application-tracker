@@ -1,0 +1,26 @@
+# Architecture and security — proposed MVP
+
+## Components
+Browser (static HTML/CSS/JS) -> local FastAPI JSON API -> domain service -> parameterized SQLite repository.
+Separate modules: domain (validation/stages/key normalization), database (schema/migrations and transactions), service (business rules), API (HTTP contracts and guards), static UI, tests. Python 3.12 virtual environment; SQLite chosen for single-user local-first persistence without a separate database server. Prefer a dependency lock with hashes, pinned CI actions, and vulnerability/license checks before publishing.
+
+## Data model
+- opportunities: integer ID, company, role, location, work mode (onsite, hybrid, remote, unspecified), employment type (internship, full-time, part-time, contract, other, unspecified), source URL optional, notes, normalized unique deduplication key, created/updated UTC.
+- applications: integer ID, opportunity ID unique FK, stage, applied date, next follow-up date optional, notes, created/updated UTC.
+- stage_events: integer ID, application FK, from_stage (null for initial event), to_stage, reason optional, occurred_at UTC; ordered by (occurred_at, ID); append-only via app.
+- schema version managed explicitly; foreign keys enforced on every connection. CHECK/UNIQUE constraints complement validation. Transactional stage transition using immediate write transaction, check expected current stage and rollback on any failure. SQLite busy timeout bounded, return conflict or service-unavailable as appropriate.
+- dates: ISO YYYY-MM-DD, timezone-aware UTC timestamps; reminders use configured local timezone and injected clock in tests. No automatic deletion or example records.
+
+## API contract (planned)
+- GET /health; GET/POST /api/opportunities; GET/PATCH /api/opportunities/{id}
+- GET/POST /api/applications; GET/PATCH /api/applications/{id}
+- POST /api/applications/{id}/transitions (expected current stage and target)
+- GET /api/applications/{id}/history; GET /api/dashboard
+- JSON responses; 201 creation, 200 reads/updates, 404 unknown, 409 duplicates/concurrent or invalid stage transition, 422 malformed inputs. Consistent bounded request bodies and controlled error messages. No raw database exceptions exposed.
+- Search/filter and pagination with parameterized SQL, stable ordering and explicit limits.
+
+## Privacy and threat model
+Single trusted OS user, no login system or public deployment; binding restricted to 127.0.0.1, validate Host, same-origin mutation checks with anti-CSRF design (strict Origin and request token), no CORS, no externally fetched source URLs. Validate URL as http(s) only, disallow credentials; display URL as text by default, never dereference in backend. Treat all strings as text in UI; no unsafe HTML. CSP, no-store responses, nosniff and frame restrictions. Log method/status only, suppress request data, notes and query values. Database outside repo by default under user-private data directory (0700 dir, 0600 DB and sidecars; fail closed on unexpected symlinks or permissions). Demo/test data distinct and explicit; CI never accesses personal files. Backups/deployment/authentication beyond the MVP; SQLite encryption at rest is not included, so filesystem access is the trust boundary.
+
+## Validation sequence
+Schema and domain tests; transactional API integration tests; static UI tests; CI; isolated Linux Mint demonstration and persistence; review source and history before any public release.
