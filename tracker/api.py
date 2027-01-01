@@ -5,12 +5,12 @@ import sqlite3
 from typing import Annotated
 from fastapi import FastAPI, Query, Path as PathParam, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from pydantic import ValidationError
 from starlette.datastructures import Headers, MutableHeaders
 from . import service as svc
 from .db import connection
-from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage, StageTransition
+from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage, StageTransition, TRANSITIONS
 
 MAX_BODY=32768
 SECURITY={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
@@ -89,6 +89,20 @@ def create_api(path: Path, *, port=18010):
     @app.exception_handler(OSError)
     @app.exception_handler(ValueError)
     async def unavailable(request,exc): return error(503,"Storage unavailable")
+    static = Path(__file__).resolve().parent / "static"
+    @app.get("/")
+    def index():
+        return FileResponse(static / "index.html", media_type="text/html")
+    @app.get("/app.css")
+    def stylesheet():
+        return FileResponse(static / "app.css", media_type="text/css")
+    @app.get("/app.js")
+    def javascript():
+        return FileResponse(static / "app.js", media_type="text/javascript")
+    @app.get("/api/stages")
+    def stages():
+        return {stage.value: sorted(target.value for target in targets)
+                for stage, targets in TRANSITIONS.items()}
     @app.get("/health")
     def health():
         with connection(path) as db: db.execute("SELECT 1")
