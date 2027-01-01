@@ -40,7 +40,7 @@ Open `http://127.0.0.1:18010` directly in a browser. If the port is occupied, do
 
 ## Dependency review
 
-Owner inspected metadata of 19 hash-locked wheels: 9 MIT, 6 BSD-3-Clause, certifi MPL-2.0, greenlet MIT AND PSF-2.0, playwright Apache-2.0, typing_extensions PSF-2.0. Browser/test tools are verification-only. This is an inventory of declared metadata, not a comprehensive legal opinion. Proposed publication includes source and documentation only; no third-party wheel or Chromium distribution, SQLite data, private credentials, personal notes or generated artifacts. Dependency vulnerability audit is point-in-time, not a guarantee. Source project license remains subject to express owner approval.
+Owner inspected metadata of 19 hash-locked wheels: 9 MIT, 6 BSD-3-Clause, certifi MPL-2.0, greenlet MIT AND PSF-2.0, playwright Apache-2.0, typing_extensions PSF-2.0. Browser/test tools are verification-only. This is an inventory of declared metadata, not a comprehensive legal opinion. Proposed publication includes source and documentation only; no third-party wheel or Chromium distribution, SQLite data, private credentials, personal notes or generated artifacts. Dependency vulnerability audit is point-in-time, not a guarantee. Owner approved source publication under MIT; see [LICENSE](../LICENSE).
 
 ## Portfolio summary
 
@@ -48,4 +48,4 @@ Developed an AI-assisted, local-first job application tracker using Python, Fast
 
 ## Quality and publication gate
 
-Provisional technical review: 90/100 (requirements 19/20, code 13/15, tests 15/15, documentation 12/15, security 9/10, architecture 9/10, local 9/10, presentation 4/5). Owner confirmed keyboard navigation and authorized separate assessment of autonomy. Manual narrow-window verification remains unconfirmed; mobile browser smoke passed remotely. Public visibility, license, release, and final portfolio completion require separate explicit approval. No deployment or outreach is performed.
+Provisional technical review: 90/100 (requirements 19/20, code 13/15, tests 15/15, documentation 12/15, security 9/10, architecture 9/10, local 9/10, presentation 4/5). Owner confirmed keyboard navigation and authorized separate assessment of autonomy. Manual narrow-window verification remains unconfirmed; mobile browser smoke passed remotely. Owner subsequently approved MIT and public source visibility. Publication and final portfolio completion are recorded only after successful verification. No deployment or outreach is performed.
