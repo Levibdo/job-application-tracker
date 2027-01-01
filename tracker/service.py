@@ -1,9 +1,9 @@
 """Business operations; parameterized SQL and atomic writes."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 import sqlite3
 from .db import connection
-from .domain import Opportunity, Application, StageTransition, TRANSITIONS, Stage, identity, normalize
+from .domain import Opportunity, Application, StageTransition, TRANSITIONS, Stage, DueState, TERMINAL_STAGES, identity, normalize
 
 class Missing(Exception): pass
 class Conflict(Exception): pass
@@ -72,7 +72,31 @@ def edit_app(path,id,changes):
             (a["applied_date"],a["next_follow_up_date"],a["notes"],now(),id))
         return application(db,id)
 
-def list_rows(path, *, applications=False, query="", work_mode=None, stage=None, limit=50, offset=0):
+def _classified(today: date):
+    """One SQL classification shared by filtered rows and aggregate counts.
+
+    ISO calendar dates sort lexically; terminal rows are never due.
+    Every value, including the local date, is bound as a parameter.
+    """
+    if type(today) is not date:
+        raise ValueError("a calendar date is required")
+    day = today.isoformat()
+    terminal_slots = ",".join("?" for _ in TERMINAL_STAGES)
+    cte = f"""WITH classified AS (
+        SELECT a.*, CASE
+            WHEN a.stage IN ({terminal_slots}) THEN 'terminal'
+            WHEN a.next_follow_up_date IS NULL THEN 'not_scheduled'
+            WHEN a.next_follow_up_date < ? THEN 'overdue'
+            WHEN a.next_follow_up_date = ? THEN 'today'
+            ELSE 'upcoming'
+        END AS due_state
+        FROM applications a
+    ) """
+    return cte, [*TERMINAL_STAGES, day, day]
+
+
+def list_rows(path, *, applications=False, query="", work_mode=None, stage=None,
+              due_state=None, today=None, limit=50, offset=0):
     conditions=[]; params=[]
     if query:
         q=normalize(query)
@@ -82,12 +106,45 @@ def list_rows(path, *, applications=False, query="", work_mode=None, stage=None,
         conditions.append("o.work_mode=?"); params.append(work_mode)
     if stage:
         conditions.append("a.stage=?"); params.append(stage)
+    if due_state:
+        conditions.append("a.due_state=?"); params.append(due_state)
     where=" WHERE "+" AND ".join(conditions) if conditions else ""
-    source="applications a JOIN opportunities o ON o.id=a.opportunity_id" if applications else "opportunities o"
-    columns=A_SELECT if applications else O_SELECT
-    order="a.id" if applications else "o.id"
+    if applications:
+        cte, date_params = _classified(today)
+        source="classified a JOIN opportunities o ON o.id=a.opportunity_id"
+        columns=A_SELECT+",a.due_state,? AS due_as_of"
+        order="a.id"
+        params=[*date_params,today.isoformat(),*params]
+    else:
+        cte=""
+        source="opportunities o"
+        columns=O_SELECT
+        order="o.id"
     with connection(path) as db:
-        return [dict(row) for row in db.execute(f"SELECT {columns} FROM {source}{where} ORDER BY {order} DESC LIMIT ? OFFSET ?",(*params,limit,offset))]
+        return [dict(row) for row in db.execute(f"{cte}SELECT {columns} FROM {source}{where} ORDER BY {order} DESC LIMIT ? OFFSET ?",(*params,limit,offset))]
+
+
+def dashboard(path: Path, today: date, zone: str):
+    """One read-only SQL statement gives a consistent database snapshot."""
+    cte, params = _classified(today)
+    stages = {stage.value: 0 for stage in Stage}
+    due = {state.value: 0 for state in DueState}
+    terminal = 0
+    with connection(path) as db:
+        rows = db.execute(cte + """SELECT stage,due_state,count(*) AS n
+                                  FROM classified GROUP BY stage,due_state""", params)
+        for row in rows:
+            stages[row["stage"]] += row["n"]
+            if row["due_state"] == "terminal":
+                terminal += row["n"]
+            else:
+                due[row["due_state"]] += row["n"]
+    return {
+        "as_of": today.isoformat(), "timezone": zone,
+        "total_applications": sum(stages.values()),
+        "active_applications": sum(due.values()), "terminal_applications": terminal,
+        "stage_counts": stages, "due_counts": due,
+    }
 
 
 def transition(path: Path, id: int, model: StageTransition):

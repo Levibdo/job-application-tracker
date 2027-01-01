@@ -10,7 +10,8 @@ from pydantic import ValidationError
 from starlette.datastructures import Headers, MutableHeaders
 from . import service as svc
 from .db import connection
-from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage, StageTransition, TRANSITIONS
+from .calendar import DEFAULT_ZONE, LocalCalendar, utc_now
+from .domain import Opportunity, OpportunityPatch, Application, ApplicationPatch, WorkMode, Stage, StageTransition, TRANSITIONS, DueState
 
 MAX_BODY=32768
 SECURITY={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff",
@@ -69,9 +70,10 @@ Limit=Annotated[int,Query(ge=1,le=100)]
 Offset=Annotated[int,Query(ge=0,le=100000)]
 Search=Annotated[str,Query(max_length=160)]
 
-def create_api(path: Path, *, port=18010):
+def create_api(path: Path, *, port=18010, timezone=DEFAULT_ZONE, clock=utc_now):
     if not isinstance(port,int) or not 1024<=port<=65535:
         raise ValueError("invalid port")
+    calendar=LocalCalendar(timezone,clock)
     with connection(path) as db: db.execute("SELECT 1")
     token=secrets.token_urlsafe(32)
     app=FastAPI(title="Job Application Tracker",docs_url=None,redoc_url=None,openapi_url=None)
@@ -122,9 +124,14 @@ def create_api(path: Path, *, port=18010):
         changes=model.model_dump(mode="json",exclude_unset=True)
         if not changes: raise HTTPException(422,"Empty update")
         return svc.edit_op(path,id,changes)
+    @app.get("/api/dashboard")
+    def dashboard():
+        return svc.dashboard(path,calendar.today(),calendar.zone.key)
     @app.get("/api/applications")
-    def applications(q:Search="",work_mode:WorkMode|None=None,stage:Stage|None=None,limit:Limit=50,offset:Offset=0):
-        return svc.list_rows(path,applications=True,query=q,work_mode=work_mode,stage=stage,limit=limit,offset=offset)
+    def applications(q:Search="",work_mode:WorkMode|None=None,stage:Stage|None=None,
+                     due_state:DueState|None=None,limit:Limit=50,offset:Offset=0):
+        return svc.list_rows(path,applications=True,query=q,work_mode=work_mode,stage=stage,
+                             due_state=due_state,today=calendar.today(),limit=limit,offset=offset)
     @app.get("/api/applications/{id}")
     def get_app(id:ID):
         with connection(path) as db: return svc.application(db,id)

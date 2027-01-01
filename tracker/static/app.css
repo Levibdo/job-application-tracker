@@ -67,3 +67,27 @@ textarea{resize:vertical}
 footer.shell{padding-block:22px;color:var(--muted);font-size:12px}
 @media(max-width:860px){.layout{grid-template-columns:1fr}.shell{padding-inline:16px}.detail-panel{scroll-margin-top:12px}}
 @media(max-width:480px){h1{font-size:22px}.top-inner{align-items:flex-start;flex-direction:column;padding-block:16px}.panel-heading{flex-direction:column}.list-panel,.detail-panel{padding:15px}.form-grid{grid-template-columns:1fr}.filters>label{flex:1 1 100%}.pagination{flex-wrap:wrap}.record-head{flex-wrap:wrap}}
+
+
+.dashboard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:18px}
+.dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.dashboard-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.metric{background:#eaf2f1;border:1px solid #dce8e6;border-radius:7px;padding:13px 15px;display:flex;flex-direction:column;gap:2px}
+.metric span,.due-card span{font-size:13px;color:var(--muted);font-weight:600}
+.metric strong{font-size:27px;line-height:1.12;font-variant-numeric:tabular-nums}
+.dashboard-groups{display:grid;grid-template-columns:1fr 1.2fr;gap:22px;margin-top:17px}
+.due-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.due-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;text-align:left;padding:9px;white-space:normal}
+.due-card strong{font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
+.due-card.overdue{background:#fff4ee;border-color:#e3c0b2;color:#933d23}
+.due-card.today{background:#fff8e8;border-color:#decda8;color:#74510f}
+.due-card:hover:not(:disabled){background:#e6f2ee;border-color:var(--brand)}
+.stage-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px;margin:0}
+.stage-counts>div{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.stage-counts dt{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.stage-counts dd{font-weight:700;font-variant-numeric:tabular-nums;margin:0}
+.due-label{font-weight:650}
+.due-label.overdue{color:#923d25}
+.due-label.today{color:#74510f}
+@media(max-width:860px){.dashboard-groups{grid-template-columns:1fr;gap:15px}}
+@media(max-width:480px){.dashboard{padding:15px}.dashboard-heading{flex-direction:column}.dashboard-totals{grid-template-columns:1fr 1fr}.metric:first-child{grid-column:1/-1}.due-grid{grid-template-columns:1fr 1fr}}

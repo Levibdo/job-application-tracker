@@ -18,6 +18,31 @@
       <button id="app-view" type="button" aria-pressed="false">Applications</button>
     </nav>
     <div class="status" id="notice" role="status" aria-live="polite">Connecting to the local database…</div>
+    <section class="dashboard" aria-labelledby="dashboard-heading">
+      <div class="dashboard-heading">
+        <div><h2 id="dashboard-heading">Recruitment overview</h2><p id="dashboard-date" class="muted" role="status">Loading local indicators…</p></div>
+        <button type="button" id="dashboard-refresh" class="secondary">Refresh indicators</button>
+      </div>
+      <div id="dashboard-content" hidden>
+        <div class="dashboard-totals">
+          <div class="metric"><span>Total applications</span><strong id="metric-total">—</strong></div>
+          <div class="metric"><span>Active applications</span><strong id="metric-active">—</strong></div>
+          <div class="metric"><span>Terminal applications</span><strong id="metric-terminal">—</strong></div>
+        </div>
+        <div class="dashboard-groups">
+          <div><h3>Follow-up schedule</h3>
+            <div class="due-grid">
+              <button type="button" class="due-card overdue" data-due="overdue"><span>Overdue</span><strong id="due-overdue">—</strong></button>
+              <button type="button" class="due-card today" data-due="today"><span>Due today</span><strong id="due-today">—</strong></button>
+              <button type="button" class="due-card" data-due="upcoming"><span>Upcoming</span><strong id="due-upcoming">—</strong></button>
+              <button type="button" class="due-card" data-due="not_scheduled"><span>Not scheduled</span><strong id="due-not_scheduled">—</strong></button>
+            </div>
+            <p class="muted">Active applications only. Select a count to filter the list.</p>
+          </div>
+          <div><h3>Current recruitment stages</h3><dl id="stage-counts" class="stage-counts"></dl></div>
+        </div>
+      </div>
+    </section>
     <div class="layout">
       <section class="list-panel" aria-labelledby="list-heading">
         <div class="panel-heading"><div><h2 id="list-heading">Opportunities</h2><p id="list-caption">Saved roles and their application status.</p></div>
@@ -26,6 +51,7 @@
           <label class="search">Search<input id="search" name="q" type="search" maxlength="160" placeholder="Company or role"></label>
           <label>Work mode<select name="work_mode" id="mode-filter"><option value="">All modes</option><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option><option value="unspecified">Unspecified</option></select></label>
           <label id="stage-filter-wrap" hidden>Stage<select name="stage" id="stage-filter"><option value="">All stages</option></select></label>
+          <label id="due-filter-wrap" hidden>Follow-up<select name="due_state" id="due-filter"><option value="">All dates</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="upcoming">Upcoming</option><option value="not_scheduled">Not scheduled</option></select></label>
           <button type="submit" class="secondary">Apply filters</button>
           <button type="button" class="quiet" id="refresh">Refresh</button>
         </form>

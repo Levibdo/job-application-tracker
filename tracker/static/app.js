@@ -3,9 +3,34 @@
 const $ = id => document.getElementById(id);
 const PAGE = 20;
 const MAX_OFFSET = 100000;
-const state = {view:"opportunities", offset:0, historyOffset:0, filter:{q:"",work_mode:"",stage:""},
+const state = {view:"opportunities", offset:0, historyOffset:0, filter:{q:"",work_mode:"",stage:"",due_state:""},
   current:null, opportunity:null, mode:null, stages:null, token:null, busy:false};
 const modes = {onsite:"On-site",hybrid:"Hybrid",remote:"Remote",unspecified:"Unspecified"};
+const dueLabels = {overdue:"Overdue",today:"Due today",upcoming:"Upcoming",not_scheduled:"Not scheduled",terminal:"Not applicable (terminal)"};
+const dueKeys = ["overdue","today","upcoming","not_scheduled"];
+
+async function loadDashboard(){
+  $("dashboard-content").hidden=true;
+  $("dashboard-date").textContent="Loading local indicators…";
+  try {
+    const data=await request("/api/dashboard");
+    $("metric-total").textContent=data.total_applications;
+    $("metric-active").textContent=data.active_applications;
+    $("metric-terminal").textContent=data.terminal_applications;
+    for(const key of dueKeys) $("due-"+key).textContent=data.due_counts[key];
+    $("stage-counts").replaceChildren(...Object.entries(data.stage_counts).map(([stage,count])=>{
+      const item=node("div");item.append(node("dt",stage),node("dd",count));return item;
+    }));
+    $("dashboard-date").textContent="All applications · "+data.as_of+" ("+data.timezone+")";
+    $("dashboard-content").hidden=false;
+  } catch {
+    $("dashboard-date").textContent="Indicators unavailable. Use Refresh indicators to retry.";
+    // Never present old counts as current or substitute zeros for an error.
+    for(const id of ["metric-total","metric-active","metric-terminal",...dueKeys.map(k=>"due-"+k)])
+      $(id).textContent="—";
+    $("stage-counts").replaceChildren();
+  }
+}
 
 function node(tag, text, classes) {
   const el = document.createElement(tag);
@@ -76,6 +101,7 @@ function syncView() {
   $("list-heading").textContent=apps?"Applications":"Opportunities";
   $("list-caption").textContent=apps?"Submitted applications and current recruitment stages.":"Saved roles and their application status.";
   $("stage-filter-wrap").hidden=!apps;
+  $("due-filter-wrap").hidden=!apps;
 }
 function activeRecord(r) {
   return state.current && ((state.view==="opportunities" && state.mode==="op" && r.id===state.current.id) ||
@@ -94,7 +120,8 @@ function recordButton(r) {
   meta.append(node("span",modes[r.work_mode] || r.work_mode));
   if(state.view==="opportunities" && r.location) meta.append(node("span",r.location));
   if(state.view==="applications"){
-    meta.append(node("span","Applied: "+r.applied_date),node("span","Follow-up: "+(r.next_follow_up_date||"Not scheduled")));
+    meta.append(node("span","Applied: "+r.applied_date),node("span","Follow-up: "+(r.next_follow_up_date||"Not scheduled")),
+      node("span",dueLabels[r.due_state]||"Unavailable","due-label "+(dueKeys.includes(r.due_state)?r.due_state:"")));
   }
   btn.append(meta);
   btn.addEventListener("click",()=>run(async()=>{
@@ -115,8 +142,8 @@ async function loadList(){
   $("records").replaceChildren(node("p","Loading records…","empty"));
   $("page-label").textContent="Loading";
   const params=new URLSearchParams({limit:String(PAGE+1),offset:String(state.offset)});
-  for(const name of ["q","work_mode","stage"])
-    if(state.filter[name] && (name!=="stage" || state.view==="applications")) params.set(name,state.filter[name]);
+  for(const name of ["q","work_mode","stage","due_state"])
+    if(state.filter[name] && (!["stage","due_state"].includes(name) || state.view==="applications")) params.set(name,state.filter[name]);
   let rows;
   try { rows=await request("/api/"+state.view+"?"+params); }
   catch(error) {
@@ -129,6 +156,7 @@ async function loadList(){
   $("records").replaceChildren(...visible.map(recordButton));
   if(!visible.length) $("records").append(node("p",state.offset?"No records on this page.":"No matching records. Add an opportunity or change your filters.","empty"));
   $("page-label").textContent=visible.length?"Showing "+(state.offset+1)+"–"+(state.offset+visible.length):"No records on this page";
+  if(state.view==="applications" && visible.length) $("page-label").textContent+=" · As of "+visible[0].due_as_of;
 }
 function resetDetail(){
   state.current=null;state.opportunity=null;state.mode=null;state.historyOffset=0;state.moreHistory=false;
@@ -187,12 +215,12 @@ function formData(form){
   return Object.fromEntries([...form.elements].filter(el=>el.name).map(el=>[el.name,el.value.trim()]));
 }
 async function refreshAfterSave(message,action){
-  try{ await action(); await loadList(); markSelection(); notice(message,"success"); }
+  try{ await loadDashboard(); await action(); await loadList(); markSelection(); notice(message,"success"); }
   catch{ notice(message+" Refresh to reload the records.","error"); }
 }
 async function switchView(view){
-  state.view=view;state.offset=0;state.filter.stage="";$("stage-filter").value="";
-  syncView();resetDetail();await loadList();notice("Records loaded.");
+  state.view=view;state.offset=0;state.filter.stage="";state.filter.due_state="";$("stage-filter").value="";$("due-filter").value="";
+  syncView();resetDetail();await loadDashboard();await loadList();notice("Records loaded.");
 }
 $("op-view").addEventListener("click",()=>run(()=>switchView("opportunities")));
 $("app-view").addEventListener("click",()=>run(()=>switchView("applications")));
@@ -200,10 +228,10 @@ $("new-op").addEventListener("click",()=>run(async()=>{if(state.view!=="opportun
 $("filters").addEventListener("submit",event=>{
   event.preventDefault();if(state.busy)return;
   state.filter=formData(event.currentTarget);state.offset=0;
-  run(async()=>{await loadList();notice("Filters applied.");});
+  run(async()=>{await loadDashboard();await loadList();notice("Filters applied.");});
 });
 $("refresh").addEventListener("click",()=>run(async()=>{
-  notice("Refreshing…");await connect();await loadList();
+  notice("Refreshing…");await connect();await loadDashboard();await loadList();
   if(state.current && state.mode==="op") await openOpportunity(state.current.id);
   else if(state.current && state.mode==="app") await openApplication(state.current.id);
   markSelection();notice("Records refreshed.");
@@ -243,4 +271,12 @@ $("transition-form").addEventListener("submit",event=>{
 });
 $("history-prev").addEventListener("click",()=>run(async()=>{state.historyOffset=Math.max(0,state.historyOffset-PAGE);await loadHistory();}));
 $("history-next").addEventListener("click",()=>run(async()=>{if(state.moreHistory && state.historyOffset+PAGE<=MAX_OFFSET)state.historyOffset+=PAGE;await loadHistory();}));
-run(async()=>{await connect();await loadList();notice("Local database connected.","success");});
+$("dashboard-refresh").addEventListener("click",()=>run(async()=>{await loadDashboard();await loadList();}));
+for(const button of document.querySelectorAll("[data-due]"))
+  button.addEventListener("click",()=>run(async()=>{
+    state.view="applications";state.offset=0;state.filter={q:"",work_mode:"",stage:"",due_state:button.dataset.due};
+    $("filters").reset();$("due-filter").value=button.dataset.due;
+    syncView();resetDetail();await loadDashboard();await loadList();notice("Filters applied.");
+    $("list-heading").scrollIntoView({block:"nearest"});
+  }));
+run(async()=>{await connect();await loadDashboard();await loadList();notice("Local database connected.","success");});
