@@ -2,7 +2,7 @@
 
 An educational, local-first application for organizing job opportunities, applications, recruitment stages, deadlines and follow-up tasks. It is designed for an individual job seeker who needs a reliable view of progress across multiple sources.
 
-**Status:** planning and architecture; no runnable application yet.
+**Status:** core API and SQLite persistence implemented; stage transitions, history interface, reminders and web UI are planned.
 
 ## Planned MVP
 - Register and search opportunities and applications without duplicate applications for the same opportunity.
@@ -17,4 +17,23 @@ Python 3.12, FastAPI, SQLite, HTML/CSS/JavaScript. The database is local, with n
 - [Architecture and security](docs/architecture.md)
 - [Development plan](docs/development-plan.md)
 
-Installation, API usage, tests, demo and license will be documented when available. This private development repository is not a production service; public source release requires explicit owner approval and a license review. AI-assisted development and independent owner assessment are distinguished.
+## Run the core API (Linux x86_64, CPython 3.12)
+Install pinned wheels in a private virtual environment:
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements.lock
+.venv/bin/python -m pip check
+```
+Initialize a **new, empty** database in the default private directory, then serve locally:
+```bash
+.venv/bin/python -m tracker init
+.venv/bin/python -m tracker serve
+```
+The default path is `~/.local/share/job-application-tracker/tracker.sqlite3`; no sample records are inserted. For testing, pass `--db` before the subcommand with a separate path inside a directory owned by you with mode 0700. Do not reuse real-data databases for tests. No auto-deletion. The API listens at `http://127.0.0.1:18010`; stop with Ctrl+C. GET /health, GET /api/session, GET/POST /api/opportunities, GET/PATCH /api/opportunities/{id}, GET/POST /api/applications and GET/PATCH /api/applications/{id}. JSON writes require Origin `http://127.0.0.1:18010`, X-CSRF-Token from /api/session, and Content-Type application/json. Queries support q, work_mode, limit, offset and (applications) stage. No delete or stage changes yet.
+
+## Test
+```bash
+.venv/bin/python -m pip install --only-binary=:all: --require-hashes -r requirements-test.lock
+.venv/bin/python -m unittest discover -s tests -v
+```
+Tests create only temporary synthetic databases. The HTTPX test client emits a deprecation warning from Starlette; the pinned version remains functional and the real HTTP loopback check is independent. UI demo and license will be documented when available. This private development repository is not a production service; public source release requires explicit owner approval and a license review. AI-assisted development and independent owner assessment are distinguished.
